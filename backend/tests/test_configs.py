@@ -602,3 +602,13 @@ def test_import_mes_inicio_dia_invalido_nao_aplica_nada(client):
     })
     assert r.status_code == 422
     assert all(t["name"] != "X" for t in client.get("/tags").json())
+
+
+def test_import_mes_inicio_dia_texto_numerico_e_aceito(client):
+    r = client.post("/configs/import", json={"mes_inicio_dia": "25"})
+    assert r.status_code == 200
+    assert client.get("/configs/preferencias").json()["mes_inicio_dia"] == 25
+
+
+def test_import_mes_inicio_dia_texto_invalido_e_422(client):
+    assert client.post("/configs/import", json={"mes_inicio_dia": "abc"}).status_code == 422

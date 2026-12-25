@@ -25,6 +25,8 @@ import type {
   ImportResult,
 } from "@/types/api";
 
+import { buildConfigImportBody } from "./config-import-body";
+
 const ALL = "__all__";
 const CSV_HEADER = "id,type,value,date,description,account_name,tag_name,payment_method";
 
@@ -125,15 +127,7 @@ export function ImportExport() {
     setCfgResult(null);
     try {
       const text = await file.text();
-      const parsed = JSON.parse(text) as ConfigsExport;
-      const body = {
-        tags: Array.isArray(parsed.tags) ? parsed.tags : [],
-        contas: Array.isArray(parsed.contas) ? parsed.contas : [],
-        orcamentos: Array.isArray(parsed.orcamentos) ? parsed.orcamentos : [],
-        gastos_fixos: Array.isArray(parsed.gastos_fixos) ? parsed.gastos_fixos : [],
-        // Opcional: JSONs antigos não têm o campo e mantêm o valor atual.
-        ...(typeof parsed.mes_inicio_dia === "number" && { mes_inicio_dia: parsed.mes_inicio_dia }),
-      };
+      const body = buildConfigImportBody(JSON.parse(text) as Record<string, unknown>);
       const result = await api.post<ConfigImportResult>("/configs/import", body);
       setCfgResult(result);
       qc.invalidateQueries({ queryKey: ["tags"] });

@@ -20,6 +20,10 @@ export function usePreferencias() {
     queryFn: ({ signal }) =>
       api.get<Preferencias>("/configs/preferencias", undefined, signal),
     staleTime: Infinity,
+    // O shell espera esta query: com o backend fora, tenta só mais uma vez e
+    // segue com o fallback (dia 1) em vez de ficar segundos no spinner.
+    retry: 1,
+    retryDelay: 500,
   });
 }
 
