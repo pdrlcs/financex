@@ -56,6 +56,7 @@ def test_preferencias_so_aceita_uma_linha(db):
     from app.services.ciclo import set_inicio_dia
 
     set_inicio_dia(db, 25)  # cria a linha única
-    db.add(Preferencias(mes_inicio_dia=10))
     with pytest.raises(IntegrityError):
-        db.flush()
+        with db.begin_nested():  # savepoint: não derruba a transação da fixture
+            db.add(Preferencias(mes_inicio_dia=10))
+            db.flush()
