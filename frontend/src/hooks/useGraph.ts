@@ -1,6 +1,14 @@
 import { useQuery } from "@tanstack/react-query";
+import { differenceInCalendarDays, subDays } from "date-fns";
 
 import { api } from "@/lib/api";
+import {
+  cicloAnterior,
+  cicloCompleto,
+  cicloRange,
+  isoDate,
+  parseIsoDate,
+} from "@/lib/ciclo";
 import type { PeriodRange } from "@/hooks/usePeriod";
 
 /**
@@ -44,35 +52,23 @@ export function graphParams(range: PeriodRange, excludeTags: number[] = []): Gra
 }
 
 /**
- * Range imediatamente anterior, de mesmo tamanho (para deltas dos KPIs). Espelha
- * a lógica do backend (`variacao_tags`): se o range é um mês-calendário cheio,
- * usa o mês anterior; senão, a janela de mesma duração logo antes de date_from.
+ * Range imediatamente anterior (para deltas dos KPIs). Espelha a lógica do
+ * backend (`variacao_tags`): se o range é um ciclo (mês financeiro) cheio, usa o
+ * ciclo anterior; senão, a janela de mesma duração logo antes de date_from.
  */
-export function previousRange(range: PeriodRange): PeriodRange {
-  const from = new Date(`${range.date_from}T00:00:00`);
-  const to = new Date(`${range.date_to}T00:00:00`);
+export function previousRange(range: PeriodRange, inicioDia: number): PeriodRange {
+  const from = parseIsoDate(range.date_from);
+  const to = parseIsoDate(range.date_to);
 
-  const iso = (d: Date) => d.toISOString().slice(0, 10);
-  const lastDay = (y: number, m: number) => new Date(y, m + 1, 0).getDate();
-
-  const isFullMonth =
-    from.getDate() === 1 &&
-    to.getDate() === lastDay(to.getFullYear(), to.getMonth()) &&
-    from.getFullYear() === to.getFullYear() &&
-    from.getMonth() === to.getMonth();
-
-  if (isFullMonth) {
-    const prevMonth = from.getMonth() === 0 ? 11 : from.getMonth() - 1;
-    const prevYear = from.getMonth() === 0 ? from.getFullYear() - 1 : from.getFullYear();
-    return {
-      date_from: iso(new Date(prevYear, prevMonth, 1)),
-      date_to: iso(new Date(prevYear, prevMonth, lastDay(prevYear, prevMonth))),
-    };
+  const ciclo = cicloCompleto(from, to, inicioDia);
+  if (ciclo) {
+    const prev = cicloAnterior(ciclo.year, ciclo.month);
+    const r = cicloRange(prev.year, prev.month, inicioDia);
+    return { date_from: isoDate(r.from), date_to: isoDate(r.to) };
   }
 
-  const dayMs = 86_400_000;
-  const durationDays = Math.round((to.getTime() - from.getTime()) / dayMs) + 1;
-  const prevTo = new Date(from.getTime() - dayMs);
-  const prevFrom = new Date(prevTo.getTime() - (durationDays - 1) * dayMs);
-  return { date_from: iso(prevFrom), date_to: iso(prevTo) };
+  const durationDays = differenceInCalendarDays(to, from) + 1;
+  const prevTo = subDays(from, 1);
+  const prevFrom = subDays(prevTo, durationDays - 1);
+  return { date_from: isoDate(prevFrom), date_to: isoDate(prevTo) };
 }

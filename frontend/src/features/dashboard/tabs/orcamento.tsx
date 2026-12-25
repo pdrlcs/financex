@@ -4,11 +4,12 @@ import { AlertList, ProgressBars } from "@/components/charts/custom-viz";
 import { GraphCard } from "@/features/dashboard/board-card";
 import { noLabels, refYearMonth, type TabProps } from "@/features/dashboard/tab-helpers";
 import { useGraph } from "@/hooks/useGraph";
+import { useMesInicioDia } from "@/hooks/usePreferencias";
 import { cn } from "@/lib/utils";
 import type { AlertaData, GraphData, ProgressoData } from "@/types/graphs";
 
 export function Orcamento({ range, periodLabel }: TabProps) {
-  const { year, month } = refYearMonth(range);
+  const { year, month } = refYearMonth(range, useMesInicioDia());
   const params = { year, month };
 
   const g3 = useGraph<AlertaData>("orcamento/alerta-estouro", params);

@@ -166,8 +166,16 @@ export interface ConfigOrcamentoItem {
   start_month: number;
 }
 
+/** GET/PUT /configs/preferencias. */
+export interface Preferencias {
+  /** Dia (1..28) em que começa o mês financeiro; 1 = mês-calendário. */
+  mes_inicio_dia: number;
+}
+
 /** Resposta de GET /configs/export (e corpo de POST /configs/import). */
 export interface ConfigsExport {
+  /** Opcional no import: ausente mantém o valor atual. */
+  mes_inicio_dia?: number;
   tags: ConfigTagItem[];
   contas: ConfigContaItem[];
   orcamentos: ConfigOrcamentoItem[];
@@ -180,6 +188,7 @@ export interface ConfigImportResult {
   contas: { criadas: number; ignoradas: number };
   orcamentos: { criadas: number; ignoradas: number };
   gastos_fixos: { criadas: number; ignoradas: number };
+  preferencias: { mes_inicio_dia_aplicado: boolean };
 }
 
 // ─── Mercado / Investimentos (BTC) ────────────────────────────────────────────

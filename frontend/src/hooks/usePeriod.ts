@@ -1,19 +1,24 @@
-import {
-  endOfMonth,
-  endOfYear,
-  format,
-  startOfMonth,
-  startOfYear,
-  subMonths,
-} from "date-fns";
+import { format, parseISO } from "date-fns";
 import { useCallback, useMemo } from "react";
 import { useSearchParams } from "react-router-dom";
+
+import { useMesInicioDia } from "@/hooks/usePreferencias";
+import {
+  cicloAnterior,
+  cicloAtual,
+  cicloLabel,
+  cicloRange,
+  cicloSoma,
+  isoDate,
+  type YearMonth,
+} from "@/lib/ciclo";
 
 /**
  * Período global do Dashboard (PORT_FRONTEND.md §4.4). Vive nos search params
  * da URL (`?periodo=<id>`) — compartilhável e sobrevive a refresh. Resolve para
  * um range `{ date_from, date_to }` (ISO "YYYY-MM-DD") consumido pelos
- * endpoints `/graphs`.
+ * endpoints `/graphs`. "Mês" é o ciclo (mês financeiro) definido pelo dia de
+ * início das preferências (`lib/ciclo.ts`); com dia 1 é o mês-calendário.
  */
 
 export type PeriodId = "mes-atual" | "mes-anterior" | "3m" | "6m" | "ano";
@@ -32,47 +37,60 @@ export interface PeriodRange {
 
 const DEFAULT_PERIOD: PeriodId = "mes-atual";
 
-const iso = (d: Date) => format(d, "yyyy-MM-dd");
+/** Range do ciclo `de` até o fim do ciclo `ate`. */
+function spanRange(de: YearMonth, ate: YearMonth, inicioDia: number): PeriodRange {
+  return {
+    date_from: isoDate(cicloRange(de.year, de.month, inicioDia).from),
+    date_to: isoDate(cicloRange(ate.year, ate.month, inicioDia).to),
+  };
+}
 
 /** Calcula o range de cada preset relativo à data informada. */
-function resolveRange(id: PeriodId, now: Date): PeriodRange {
+function resolveRange(id: PeriodId, now: Date, inicioDia: number): PeriodRange {
+  const atual = cicloAtual(inicioDia, now);
   switch (id) {
     case "mes-anterior": {
-      const ref = subMonths(now, 1);
-      return { date_from: iso(startOfMonth(ref)), date_to: iso(endOfMonth(ref)) };
+      const ant = cicloAnterior(atual.year, atual.month);
+      return spanRange(ant, ant, inicioDia);
     }
     case "3m":
-      return {
-        date_from: iso(startOfMonth(subMonths(now, 2))),
-        date_to: iso(endOfMonth(now)),
-      };
+      return spanRange(cicloSoma(atual.year, atual.month, -2), atual, inicioDia);
     case "6m":
-      return {
-        date_from: iso(startOfMonth(subMonths(now, 5))),
-        date_to: iso(endOfMonth(now)),
-      };
+      return spanRange(cicloSoma(atual.year, atual.month, -5), atual, inicioDia);
     case "ano":
-      return { date_from: iso(startOfYear(now)), date_to: iso(endOfYear(now)) };
+      return spanRange(
+        { year: atual.year, month: 1 },
+        { year: atual.year, month: 12 },
+        inicioDia,
+      );
     case "mes-atual":
     default:
-      return { date_from: iso(startOfMonth(now)), date_to: iso(endOfMonth(now)) };
+      return spanRange(atual, atual, inicioDia);
   }
 }
 
-function buildOptions(now: Date): PeriodOption[] {
-  const capitalize = (s: string) => s.charAt(0).toUpperCase() + s.slice(1);
-  const monthLabel = (d: Date) => capitalize(format(d, "LLLL 'de' yyyy"));
+function buildOptions(now: Date, inicioDia: number): PeriodOption[] {
+  const atual = cicloAtual(inicioDia, now);
+  const ant = cicloAnterior(atual.year, atual.month);
   const range = (id: PeriodId) => {
-    const r = resolveRange(id, now);
-    return `${format(new Date(r.date_from), "dd/MM")} – ${format(new Date(r.date_to), "dd/MM/yyyy")}`;
+    const r = resolveRange(id, now, inicioDia);
+    return `${format(parseISO(r.date_from), "dd/MM")} – ${format(parseISO(r.date_to), "dd/MM/yyyy")}`;
   };
 
   return [
-    { id: "mes-atual", label: monthLabel(now), sub: range("mes-atual") },
-    { id: "mes-anterior", label: monthLabel(subMonths(now, 1)), sub: range("mes-anterior") },
+    {
+      id: "mes-atual",
+      label: cicloLabel(atual.year, atual.month),
+      sub: range("mes-atual"),
+    },
+    {
+      id: "mes-anterior",
+      label: cicloLabel(ant.year, ant.month),
+      sub: range("mes-anterior"),
+    },
     { id: "3m", label: "Últimos 3 meses", sub: range("3m") },
     { id: "6m", label: "Últimos 6 meses", sub: range("6m") },
-    { id: "ano", label: `Ano de ${format(now, "yyyy")}`, sub: range("ano") },
+    { id: "ano", label: `Ano de ${atual.year}`, sub: range("ano") },
   ];
 }
 
@@ -87,8 +105,12 @@ export function usePeriod() {
 
   // Data de referência fixada por render — evita recomputar ranges a cada chamada.
   const now = useMemo(() => new Date(), []);
-  const options = useMemo(() => buildOptions(now), [now]);
-  const range = useMemo(() => resolveRange(periodo, now), [periodo, now]);
+  const inicioDia = useMesInicioDia();
+  const options = useMemo(() => buildOptions(now, inicioDia), [now, inicioDia]);
+  const range = useMemo(
+    () => resolveRange(periodo, now, inicioDia),
+    [periodo, now, inicioDia],
+  );
 
   const setPeriodo = useCallback(
     (next: PeriodId) => {

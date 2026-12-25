@@ -1,6 +1,7 @@
 /** Helpers compartilhados pelas abas do Dashboard. */
 import type { LegendItem } from "@/features/dashboard/board-card";
 import type { PeriodRange } from "@/hooks/usePeriod";
+import { cicloDe, parseIsoDate, type YearMonth } from "@/lib/ciclo";
 import type { GraphData } from "@/types/graphs";
 
 export interface TabProps {
@@ -35,8 +36,7 @@ export function rangeSub(d: GraphData, fallback: string): string {
   return fallback;
 }
 
-/** year/month de referência para os gráficos de orçamento (mês final do range). */
-export function refYearMonth(range: PeriodRange): { year: number; month: number } {
-  const ref = new Date(`${range.date_to}T00:00:00`);
-  return { year: ref.getFullYear(), month: ref.getMonth() + 1 };
+/** year/month de referência para os gráficos de orçamento (ciclo do fim do range). */
+export function refYearMonth(range: PeriodRange, inicioDia: number): YearMonth {
+  return cicloDe(parseIsoDate(range.date_to), inicioDia);
 }

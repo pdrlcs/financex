@@ -14,6 +14,7 @@ import {
 
 import { graphParams, previousRange, useGraph } from "@/hooks/useGraph";
 import type { PeriodRange } from "@/hooks/usePeriod";
+import { useMesInicioDia } from "@/hooks/usePreferencias";
 import { fmt } from "@/lib/format";
 import type { ResumoData } from "@/types/graphs";
 
@@ -93,7 +94,7 @@ function KpiSkeleton({ i }: { i: number }) {
 }
 
 export function Kpis({ range }: { range: PeriodRange }) {
-  const prev = previousRange(range);
+  const prev = previousRange(range, useMesInicioDia());
   const cur = useGraph<ResumoData>("resumo", graphParams(range));
   const prevQ = useGraph<ResumoData>("resumo", graphParams(prev));
 
