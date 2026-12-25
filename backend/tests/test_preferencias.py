@@ -47,3 +47,15 @@ def test_dia_de_inicio_lido_uma_vez_por_request(client, db):
         ),
     )
     assert n == 1
+
+
+def test_preferencias_so_aceita_uma_linha(db):
+    from sqlalchemy.exc import IntegrityError
+
+    from app.models import Preferencias
+    from app.services.ciclo import set_inicio_dia
+
+    set_inicio_dia(db, 25)  # cria a linha única
+    db.add(Preferencias(mes_inicio_dia=10))
+    with pytest.raises(IntegrityError):
+        db.flush()

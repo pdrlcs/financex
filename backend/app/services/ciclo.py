@@ -37,7 +37,7 @@ def get_inicio_dia(db: Session) -> int:
 def set_inicio_dia(db: Session, dia: int) -> None:
     pref = db.query(Preferencias).order_by(Preferencias.id).first()
     if pref is None:
-        db.add(Preferencias(mes_inicio_dia=dia))
+        db.add(Preferencias(id=1, mes_inicio_dia=dia))
     else:
         pref.mes_inicio_dia = dia
     db.flush()

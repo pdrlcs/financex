@@ -4,6 +4,7 @@ from decimal import Decimal
 
 from sqlalchemy import (
     Boolean,
+    CheckConstraint,
     Date,
     DateTime,
     Enum,
@@ -160,6 +161,8 @@ class Preferencias(TimestampMixin, Base):
     """Linha única com as preferências globais do app."""
 
     __tablename__ = "preferencias"
+    # Linha única: só existe a preferência de id 1.
+    __table_args__ = (CheckConstraint("id = 1", name="preferencias_linha_unica"),)
 
     # Dia (1..28) em que começa o mês financeiro. 1 = mês-calendário.
     mes_inicio_dia: Mapped[int] = mapped_column(
