@@ -149,3 +149,44 @@ def test_orcamento_rotas_default_sao_o_ciclo_atual(client, d25):
     _despesa(d25, conta, 12, fim, tag)
     itens = client.get("/graphs/orcamento/progresso").json()["itens"]
     assert itens[0]["realizado"] == 12.0
+
+
+# ─── Séries por ciclo (D=25) que faltavam ─────────────────────────────────────
+
+def _tag_inv(db, name="Tesouro"):
+    t = Tag(name=name, type=TagType.investimento, color="#00AA00")
+    db.add(t)
+    db.flush()
+    return t
+
+
+def _tx(db, conta, t_type, value, d, tag):
+    db.add(Transacao(type=t_type, value=value, date=d, account_id=conta.id, tag_id=tag.id))
+    db.flush()
+
+
+def test_por_tag_temporal_agrupa_por_ciclo(d25):
+    tag, conta = _tag(d25), _conta(d25)
+    _despesa(d25, conta, 100, date(2026, 10, 24), tag)
+    _despesa(d25, conta, 50, date(2026, 10, 25), tag)
+    d = queries.por_tag_temporal(d25, date(2026, 9, 25), date(2026, 11, 24))
+    assert d["labels"] == ["Out/26", "Nov/26"]
+    assert d["datasets"][0]["data"] == [100.0, 50.0]
+
+
+def test_investimentos_aporte_liquido_por_ciclo(d25):
+    tag, conta = _tag_inv(d25), _conta(d25)
+    _tx(d25, conta, TransacaoType.investimento, 200, date(2026, 10, 25), tag)
+    _tx(d25, conta, TransacaoType.retirada_investimento, 50, date(2026, 11, 24), tag)
+    d = queries.investimentos_aporte(d25, date(2026, 10, 25), date(2026, 11, 24))
+    assert d["labels"] == ["Nov/26"]
+    assert d["datasets"][0]["data"] == [150.0]
+
+
+def test_investimentos_acumulado_saldo_anterior_por_ciclo(d25):
+    tag, conta = _tag_inv(d25), _conta(d25)
+    _tx(d25, conta, TransacaoType.investimento, 300, date(2026, 9, 30), tag)   # ciclo Out
+    _tx(d25, conta, TransacaoType.investimento, 200, date(2026, 10, 25), tag)  # ciclo Nov
+    d = queries.investimentos_acumulado(d25, date(2026, 10, 25), date(2026, 11, 24))
+    assert d["labels"] == ["Nov/26"]
+    assert d["datasets"][0]["data"] == [500.0]

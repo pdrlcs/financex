@@ -46,7 +46,7 @@ function spanRange(de: YearMonth, ate: YearMonth, inicioDia: number): PeriodRang
 }
 
 /** Calcula o range de cada preset relativo à data informada. */
-function resolveRange(id: PeriodId, now: Date, inicioDia: number): PeriodRange {
+export function resolveRange(id: PeriodId, now: Date, inicioDia: number): PeriodRange {
   const atual = cicloAtual(inicioDia, now);
   switch (id) {
     case "mes-anterior": {
@@ -69,7 +69,7 @@ function resolveRange(id: PeriodId, now: Date, inicioDia: number): PeriodRange {
   }
 }
 
-function buildOptions(now: Date, inicioDia: number): PeriodOption[] {
+export function buildOptions(now: Date, inicioDia: number): PeriodOption[] {
   const atual = cicloAtual(inicioDia, now);
   const ant = cicloAnterior(atual.year, atual.month);
   const range = (id: PeriodId) => {
