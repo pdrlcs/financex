@@ -8,6 +8,7 @@ import { fmt } from "@/lib/format";
 import type { HeatmapData } from "@/types/graphs";
 
 import { cssVar, hexA } from "./chart-setup";
+import { type Cell, monthCells } from "./heatmap-cells";
 
 const DOW = ["Seg", "Ter", "Qua", "Qui", "Sex", "Sáb", "Dom"];
 const MONTHS = [
@@ -15,33 +16,9 @@ const MONTHS = [
   "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro",
 ];
 
-/** Offset Monday-first: 0 = segunda … 6 = domingo. */
-function mondayOffset(d: Date): number {
-  return (d.getDay() + 6) % 7;
-}
-
 function cellColor(t: number): string {
   if (t <= 0.001) return "var(--bg-muted)";
   return hexA(cssVar("--c-despesa") || "#EF4444", 0.12 + t * 0.78);
-}
-
-type Cell = { key: string; day: number; value: number } | null;
-
-/** Células de um mês: vazios de alinhamento + um quadrado por dia. */
-function monthCells(
-  year: number,
-  month: number,
-  valueByDate: Map<string, number>,
-): Cell[] {
-  const first = new Date(year, month, 1);
-  const daysInMonth = new Date(year, month + 1, 0).getDate();
-  const cells: Cell[] = [];
-  for (let i = 0; i < mondayOffset(first); i++) cells.push(null);
-  for (let day = 1; day <= daysInMonth; day++) {
-    const iso = `${year}-${String(month + 1).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
-    cells.push({ key: iso, day, value: valueByDate.get(iso) ?? 0 });
-  }
-  return cells;
 }
 
 /** Um mini-calendário (header de dias + grade do mês). */
@@ -74,6 +51,14 @@ function MonthGrid({
         {cells.map((c, i) =>
           c === null ? (
             <div key={`e${i}`} className="h-[30px]" />
+          ) : !c.inRange ? (
+            <div
+              key={c.key}
+              title={`${c.key} — fora do período`}
+              className="num flex h-[30px] items-start justify-end rounded-md border border-dashed border-border p-[3px] text-[9px] font-semibold text-muted-foreground opacity-40"
+            >
+              {c.day}
+            </div>
           ) : (
             <div
               key={c.key}
@@ -126,7 +111,7 @@ export function Heatmap({
           <MonthGrid
             key={`${year}-${month}`}
             label={`${MONTHS[month]} ${year}`}
-            cells={monthCells(year, month, valueByDate)}
+            cells={monthCells(year, month, valueByDate, dateFrom, dateTo)}
             intensity={intensity}
           />
         ))}
