@@ -572,3 +572,33 @@ def test_export_import_roundtrip(client):
 
     assert len(client.get("/tags").json()) == 2
     assert len(client.get("/contas").json()) == 1
+
+
+# ─── MÊS FINANCEIRO (mes_inicio_dia) ──────────────────────────────────────────
+
+def test_export_inclui_mes_inicio_dia(client):
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    assert client.get("/configs/export").json()["mes_inicio_dia"] == 25
+
+
+def test_import_aplica_mes_inicio_dia(client):
+    r = client.post("/configs/import", json={"mes_inicio_dia": 25})
+    assert r.status_code == 200
+    assert r.json()["preferencias"] == {"mes_inicio_dia_aplicado": True}
+    assert client.get("/configs/preferencias").json()["mes_inicio_dia"] == 25
+
+
+def test_import_sem_campo_mantem_valor(client):
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    r = client.post("/configs/import", json={"tags": []})
+    assert r.json()["preferencias"] == {"mes_inicio_dia_aplicado": False}
+    assert client.get("/configs/preferencias").json()["mes_inicio_dia"] == 25
+
+
+def test_import_mes_inicio_dia_invalido_nao_aplica_nada(client):
+    r = client.post("/configs/import", json={
+        "mes_inicio_dia": 29,
+        "tags": [{"name": "X", "type": "despesa", "color": "#000000"}],
+    })
+    assert r.status_code == 422
+    assert all(t["name"] != "X" for t in client.get("/tags").json())

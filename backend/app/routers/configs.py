@@ -54,6 +54,8 @@ class ConfigImportBody(BaseModel):
     contas: List[ConfigContaItem] = []
     gastos_fixos: List[ConfigGastoFixoItem] = []
     orcamentos: List[ConfigOrcamentoItem] = []
+    # Opcional: JSONs antigos não têm o campo e mantêm o valor atual.
+    mes_inicio_dia: Optional[int] = Field(default=None, ge=1, le=28)
 
 
 class ConfigTagOut(BaseModel):
@@ -93,6 +95,7 @@ def export_configs(db: Session = Depends(get_db)) -> Dict[str, Any]:
     gastos_fixos = db.query(GastoFixo).filter(GastoFixo.active.is_(True)).all()
     orcamentos = db.query(Orcamento).filter(Orcamento.active.is_(True)).all()
     return {
+        "mes_inicio_dia": get_inicio_dia(db),
         "tags": [{"name": t.name, "type": t.type, "color": t.color} for t in tags],
         "contas": [{"name": c.name, "type": c.type, "color": c.color} for c in contas],
         "orcamentos": [
@@ -260,6 +263,9 @@ def import_configs(payload: ConfigImportBody, db: Session = Depends(get_db)) -> 
         db.flush()
         gastos_criados += 1
 
+    if payload.mes_inicio_dia is not None:
+        set_inicio_dia(db, payload.mes_inicio_dia)
+
     db.commit()
 
     return {
@@ -267,6 +273,7 @@ def import_configs(payload: ConfigImportBody, db: Session = Depends(get_db)) -> 
         "contas": {"criadas": contas_criadas, "ignoradas": contas_ignoradas},
         "orcamentos": {"criadas": orcamentos_criados, "ignoradas": orcamentos_ignorados},
         "gastos_fixos": {"criadas": gastos_criados, "ignoradas": gastos_ignorados},
+        "preferencias": {"mes_inicio_dia_aplicado": payload.mes_inicio_dia is not None},
     }
 
 
