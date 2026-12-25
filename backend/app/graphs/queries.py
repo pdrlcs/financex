@@ -20,6 +20,7 @@ from app.services.ciclo import (
     ciclo_completo,
     ciclo_range,
     get_inicio_dia,
+    hoje,
     period_expr,
 )
 
@@ -660,7 +661,7 @@ def por_dia_semana(
 
 def burndown(db: Session, exclude_tags: List[int] = [], today: Optional[date] = None) -> dict:
     # "Mês" = ciclo (mês financeiro) corrente; eixo = dias do ciclo.
-    today = today or date.today()
+    today = today or hoje()
     inicio_dia = get_inicio_dia(db)
     first_of_month, last_of_month = ciclo_range(*ciclo_atual(inicio_dia, today), inicio_dia)
     days_in_month = (last_of_month - first_of_month).days + 1
@@ -805,7 +806,7 @@ def por_metodo(db: Session, date_from: date, date_to: date, exclude_tags: List[i
 
 def previsao_run_rate(db: Session, exclude_tags: List[int] = [], today: Optional[date] = None) -> dict:
     # "Mês" = ciclo (mês financeiro) corrente.
-    today = today or date.today()
+    today = today or hoje()
     inicio_dia = get_inicio_dia(db)
     first_of_month, last_of_month = ciclo_range(*ciclo_atual(inicio_dia, today), inicio_dia)
     days_in_month = (last_of_month - first_of_month).days + 1
@@ -1109,7 +1110,7 @@ def orcamento_progresso(db: Session, year: int, month: int, exclude_tags: List[i
 def orcamento_alerta_estouro(
     db: Session, year: int, month: int, exclude_tags: List[int] = [], today: Optional[date] = None
 ) -> dict:
-    today = today or date.today()
+    today = today or hoje()
     budgets = (
         db.query(Orcamento)
         .filter(

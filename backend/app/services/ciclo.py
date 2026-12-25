@@ -5,15 +5,22 @@ D-1 de M — o ciclo leva o nome do mês em que termina. Com D = 1 o ciclo é o
 mês-calendário. Toda a aritmética de ciclo do backend passa por aqui.
 """
 from calendar import monthrange
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta, timezone
 from typing import Optional, Tuple
+from zoneinfo import ZoneInfo
 
 from sqlalchemy import func
 from sqlalchemy.orm import Session
 
 from app.models import Preferencias
+from app.settings import settings
 
 YearMonth = Tuple[int, int]
+
+
+def hoje(now: Optional[datetime] = None) -> date:
+    """Data de hoje no fuso do usuário (`settings.timezone`), não no do servidor."""
+    return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo(settings.timezone)).date()
 
 
 def get_inicio_dia(db: Session) -> int:
@@ -50,7 +57,7 @@ def ciclo_range(year: int, month: int, inicio_dia: int) -> Tuple[date, date]:
 
 
 def ciclo_atual(inicio_dia: int, today: Optional[date] = None) -> YearMonth:
-    return ciclo_de(today or date.today(), inicio_dia)
+    return ciclo_de(today or hoje(), inicio_dia)
 
 
 def ciclo_anterior(year: int, month: int) -> YearMonth:

@@ -35,3 +35,13 @@ def test_ciclo_completo():
     assert ciclo_completo(date(2026, 10, 25), date(2026, 11, 24), 25) == (2026, 11)
     assert ciclo_completo(date(2026, 10, 1), date(2026, 10, 31), 25) is None
     assert ciclo_completo(date(2026, 10, 1), date(2026, 10, 31), 1) == (2026, 10)
+
+
+def test_hoje_usa_fuso_de_sao_paulo():
+    from datetime import datetime, timezone
+
+    from app.services.ciclo import hoje
+
+    # 00:30 UTC de 25/11 ainda é 24/11 às 21:30 em São Paulo
+    assert hoje(datetime(2026, 11, 25, 0, 30, tzinfo=timezone.utc)) == date(2026, 11, 24)
+    assert hoje(datetime(2026, 11, 25, 12, 0, tzinfo=timezone.utc)) == date(2026, 11, 25)

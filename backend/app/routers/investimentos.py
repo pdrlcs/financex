@@ -1,4 +1,3 @@
-from datetime import date
 from decimal import Decimal
 
 from fastapi import APIRouter, Depends
@@ -7,7 +6,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_db
 from app.models import Conta, Indexador, Transacao, TransacaoType
-from app.services import quotes
+from app.services import ciclo, quotes
 
 router = APIRouter(tags=["investimentos"])
 
@@ -80,7 +79,7 @@ def cdi_resumo(db: Session = Depends(get_db)):
         .all()
     )
 
-    hoje = date.today()
+    hoje = ciclo.hoje()
     result = []
     for c in contas:
         pct = float(c.indexador_percent or 0) / 100.0
