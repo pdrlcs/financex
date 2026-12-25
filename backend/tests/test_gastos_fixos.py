@@ -138,3 +138,34 @@ def test_desmarcar_pagamento(client):
     # transação ficou inativa, não apagada
     assert client.get(f"/transacoes/{tx['id']}").status_code == 404
     assert client.get("/transacoes/?active=false").status_code == 200
+
+
+# ─── Mês financeiro (ciclo D=25) ───────────────────────────────────────────────
+
+def _pagar_em(client, gid, year, month, date_str, account_id):
+    body = {"value": "1500.00", "date": date_str, "payment_method": "pix", "account_id": account_id}
+    return client.post(f"/gastos-fixos/{gid}/marcar-pago?year={year}&month={month}", json=body)
+
+
+def _status(client, gid, year, month):
+    r = client.get(f"/gastos-fixos/status?year={year}&month={month}")
+    return next(i for i in r.json() if i["gasto_fixo"]["id"] == gid)
+
+
+def test_status_pago_conta_no_ciclo(client):
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    tag = make_tag_despesa(client)
+    conta = make_conta(client)
+    gf = make_gasto_fixo(client, tag["id"], start_year=2026, start_month=10).json()
+    assert _pagar_em(client, gf["id"], 2026, 11, "2026-10-26", conta["id"]).status_code == 201
+    assert _status(client, gf["id"], 2026, 11)["pago"] is True
+    assert _status(client, gf["id"], 2026, 10)["pago"] is False
+
+
+def test_marcar_pago_duplicado_no_mesmo_ciclo_falha(client):
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    tag = make_tag_despesa(client)
+    conta = make_conta(client)
+    gf = make_gasto_fixo(client, tag["id"], start_year=2026, start_month=10).json()
+    assert _pagar_em(client, gf["id"], 2026, 11, "2026-10-26", conta["id"]).status_code == 201
+    assert _pagar_em(client, gf["id"], 2026, 11, "2026-11-20", conta["id"]).status_code == 422

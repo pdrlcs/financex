@@ -15,6 +15,7 @@ from app.models import (
     TransacaoType,
     PaymentMethod,
 )
+from app.services.ciclo import ciclo_range, get_inicio_dia
 
 MONTH_LABELS_PT = [
     "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
@@ -1009,9 +1010,8 @@ def orcamento_realizado(db: Session, year: int, month: int, exclude_tags: List[i
     if not budgets:
         return {"labels": [], "datasets": [{"label": "Orçado", "data": []}, {"label": "Realizado", "data": []}]}
 
-    first_of_month = date(year, month, 1)
-    last_day = monthrange(year, month)[1]
-    last_of_month = date(year, month, last_day)
+    first_of_month, last_of_month = ciclo_range(year, month, get_inicio_dia(db))
+    last_day = (last_of_month - first_of_month).days + 1  # dias no ciclo
 
     # Get actuals
     rows = (
@@ -1058,9 +1058,8 @@ def orcamento_progresso(db: Session, year: int, month: int, exclude_tags: List[i
     if not budgets:
         return {"itens": []}
 
-    first_of_month = date(year, month, 1)
-    last_day = monthrange(year, month)[1]
-    last_of_month = date(year, month, last_day)
+    first_of_month, last_of_month = ciclo_range(year, month, get_inicio_dia(db))
+    last_day = (last_of_month - first_of_month).days + 1  # dias no ciclo
 
     rows = (
         _base_query(db, first_of_month, last_of_month, exclude_tags)
@@ -1096,8 +1095,10 @@ def orcamento_progresso(db: Session, year: int, month: int, exclude_tags: List[i
 
 # ─── ORCAMENTO / ALERTA ESTOURO ───────────────────────────────────────────────
 
-def orcamento_alerta_estouro(db: Session, year: int, month: int, exclude_tags: List[int] = []) -> dict:
-    today = date.today()
+def orcamento_alerta_estouro(
+    db: Session, year: int, month: int, exclude_tags: List[int] = [], today: Optional[date] = None
+) -> dict:
+    today = today or date.today()
     budgets = (
         db.query(Orcamento)
         .filter(
@@ -1111,9 +1112,8 @@ def orcamento_alerta_estouro(db: Session, year: int, month: int, exclude_tags: L
     if not budgets:
         return {"alertas": []}
 
-    first_of_month = date(year, month, 1)
-    last_day = monthrange(year, month)[1]
-    last_of_month = date(year, month, last_day)
+    first_of_month, last_of_month = ciclo_range(year, month, get_inicio_dia(db))
+    last_day = (last_of_month - first_of_month).days + 1  # dias no ciclo
 
     rows = (
         _base_query(db, first_of_month, last_of_month, exclude_tags)
@@ -1124,9 +1124,9 @@ def orcamento_alerta_estouro(db: Session, year: int, month: int, exclude_tags: L
     )
     actuals = {r.tag_id: float(r.total) for r in rows}
 
-    # Current day in month (for projection)
-    if year == today.year and month == today.month:
-        dia_atual = today.day
+    # Dia corrente dentro do ciclo (para a projeção)
+    if first_of_month <= today <= last_of_month:
+        dia_atual = (today - first_of_month).days + 1
     else:
         dia_atual = last_day
 
