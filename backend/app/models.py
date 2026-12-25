@@ -115,6 +115,10 @@ class Transacao(TimestampMixin, Base):
     gasto_fixo_id: Mapped[int | None] = mapped_column(
         ForeignKey("gasto_fixo.id"), nullable=True
     )
+    # Ciclo (mês financeiro) que este pagamento quita — fixado ao marcar pago,
+    # independe da data (pagamento atrasado) e do dia de início.
+    gasto_fixo_year: Mapped[int | None] = mapped_column(Integer, nullable=True)
+    gasto_fixo_month: Mapped[int | None] = mapped_column(Integer, nullable=True)
 
     account: Mapped["Conta"] = relationship("Conta")
     tag: Mapped["Tag | None"] = relationship("Tag")

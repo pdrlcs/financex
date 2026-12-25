@@ -169,3 +169,27 @@ def test_marcar_pago_duplicado_no_mesmo_ciclo_falha(client):
     gf = make_gasto_fixo(client, tag["id"], start_year=2026, start_month=10).json()
     assert _pagar_em(client, gf["id"], 2026, 11, "2026-10-26", conta["id"]).status_code == 201
     assert _pagar_em(client, gf["id"], 2026, 11, "2026-11-20", conta["id"]).status_code == 422
+
+
+def test_pagamento_atrasado_conta_no_ciclo_escolhido(client):
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    tag = make_tag_despesa(client)
+    conta = make_conta(client)
+    gf = make_gasto_fixo(client, tag["id"], start_year=2026, start_month=10).json()
+    # Novembro (25/10–24/11) pago com atraso em 28/11
+    assert _pagar_em(client, gf["id"], 2026, 11, "2026-11-28", conta["id"]).status_code == 201
+    assert _status(client, gf["id"], 2026, 11)["pago"] is True
+    assert _status(client, gf["id"], 2026, 12)["pago"] is False
+    assert _pagar_em(client, gf["id"], 2026, 11, "2026-11-29", conta["id"]).status_code == 422
+    assert client.delete(f"/gastos-fixos/{gf['id']}/pagamento?year=2026&month=11").status_code == 204
+
+
+def test_pagamento_nao_muda_de_ciclo_ao_trocar_o_dia_de_inicio(client):
+    tag = make_tag_despesa(client)
+    conta = make_conta(client)
+    gf = make_gasto_fixo(client, tag["id"], start_year=2026, start_month=9).json()
+    # Pago "para setembro" em 26/09, ainda com mês-calendário
+    assert _pagar_em(client, gf["id"], 2026, 9, "2026-09-26", conta["id"]).status_code == 201
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    assert _status(client, gf["id"], 2026, 9)["pago"] is True
+    assert _status(client, gf["id"], 2026, 10)["pago"] is False

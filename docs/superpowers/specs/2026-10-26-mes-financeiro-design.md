@@ -41,6 +41,14 @@ passam a contar no ciclo seguinte. Ex.: um gasto fixo pago em 26/09 "para
 setembro" aparecerá como pago em **Outubro**, e Setembro como pendente. Não há
 migração de dados para "corrigir" isso.
 
+**Atualização (2026-10-26, pontos menores):** pagamentos de gasto fixo passaram
+a guardar o ciclo que quitam (`transacao.gasto_fixo_year/month`), definido ao
+marcar pago. O exemplo acima deixa de valer para gastos fixos: o pagamento de
+26/09 continua quitando Setembro mesmo após mudar D, e um pagamento atrasado
+(data fora do ciclo) quita o ciclo escolhido. Os pagamentos existentes foram
+preenchidos com o ciclo em que caíam no D vigente na migração. Gráficos e
+orçamentos seguem reagrupando pela data.
+
 ## Não-objetivos
 
 - Ciclo por cartão/conta, data de fechamento, competência de fatura (opção

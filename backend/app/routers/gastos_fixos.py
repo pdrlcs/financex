@@ -6,7 +6,6 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_db
 from app.models import Conta, GastoFixo, Tag, TagType, Transacao, TransacaoType
-from app.services.ciclo import ciclo_range, get_inicio_dia
 from app.schemas.gasto_fixo import (
     GastoFixoCreate,
     GastoFixoOut,
@@ -51,15 +50,14 @@ def _get_active(db: Session, gid: int) -> GastoFixo:
 
 
 def _transacao_do_mes(db: Session, gid: int, year: int, month: int):
-    """Pagamento do gasto fixo dentro do ciclo (mês financeiro) year/month."""
-    inicio, fim = ciclo_range(year, month, get_inicio_dia(db))
+    """Pagamento do gasto fixo que quita o ciclo (mês financeiro) year/month."""
     return (
         db.query(Transacao)
         .filter(
             Transacao.gasto_fixo_id == gid,
             Transacao.active.is_(True),
-            Transacao.date >= inicio,
-            Transacao.date <= fim,
+            Transacao.gasto_fixo_year == year,
+            Transacao.gasto_fixo_month == month,
         )
         .first()
     )
@@ -154,6 +152,8 @@ def marcar_pago(
         tag_id=gf.tag_id,
         payment_method=payload.payment_method,
         gasto_fixo_id=gf.id,
+        gasto_fixo_year=year,
+        gasto_fixo_month=month,
     )
     db.add(tx)
     db.commit()
