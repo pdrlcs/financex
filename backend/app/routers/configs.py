@@ -8,6 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_db
 from app.models import Conta, ContaType, GastoFixo, Orcamento, PaymentMethod, Tag, TagType
+from app.services.ciclo import get_inicio_dia, set_inicio_dia
 
 router = APIRouter(prefix="/configs", tags=["configs"])
 
@@ -67,6 +68,22 @@ class ConfigContaOut(BaseModel):
     name: str
     type: ContaType
     color: str
+
+
+class PreferenciasBody(BaseModel):
+    mes_inicio_dia: int = Field(..., ge=1, le=28)
+
+
+@router.get("/preferencias")
+def get_preferencias(db: Session = Depends(get_db)) -> Dict[str, Any]:
+    return {"mes_inicio_dia": get_inicio_dia(db)}
+
+
+@router.put("/preferencias")
+def put_preferencias(payload: PreferenciasBody, db: Session = Depends(get_db)) -> Dict[str, Any]:
+    set_inicio_dia(db, payload.mes_inicio_dia)
+    db.commit()
+    return {"mes_inicio_dia": get_inicio_dia(db)}
 
 
 @router.get("/export")

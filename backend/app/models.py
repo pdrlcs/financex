@@ -150,3 +150,14 @@ class GastoFixo(TimestampMixin, Base):
 
     tag: Mapped["Tag"] = relationship("Tag")
     default_account: Mapped["Conta | None"] = relationship("Conta")
+
+
+class Preferencias(TimestampMixin, Base):
+    """Linha única com as preferências globais do app."""
+
+    __tablename__ = "preferencias"
+
+    # Dia (1..28) em que começa o mês financeiro. 1 = mês-calendário.
+    mes_inicio_dia: Mapped[int] = mapped_column(
+        Integer, nullable=False, default=1, server_default="1"
+    )
