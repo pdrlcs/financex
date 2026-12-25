@@ -16,3 +16,34 @@ def test_put_atualiza(client):
 def test_put_rejeita_fora_do_intervalo(client, v):
     r = client.put("/configs/preferencias", json={"mes_inicio_dia": v})
     assert r.status_code == 422
+
+
+def _conta_selects_preferencias(db, fn):
+    from sqlalchemy import event
+
+    hits = []
+
+    def before(conn, cursor, statement, *args):
+        if "FROM preferencias" in statement:
+            hits.append(statement)
+
+    engine = db.get_bind().engine
+    event.listen(engine, "before_cursor_execute", before)
+    try:
+        fn()
+    finally:
+        event.remove(engine, "before_cursor_execute", before)
+    return len(hits)
+
+
+def test_dia_de_inicio_lido_uma_vez_por_request(client, db):
+    client.put("/configs/preferencias", json={"mes_inicio_dia": 25})
+    db.info.clear()  # simula uma sessão nova (um request novo)
+    n = _conta_selects_preferencias(
+        db,
+        lambda: client.get(
+            "/graphs/investimentos/acumulado",
+            params={"date_from": "2026-01-01", "date_to": "2026-12-31"},
+        ),
+    )
+    assert n == 1

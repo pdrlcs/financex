@@ -23,9 +23,15 @@ def hoje(now: Optional[datetime] = None) -> date:
     return (now or datetime.now(timezone.utc)).astimezone(ZoneInfo(settings.timezone)).date()
 
 
+_CACHE_KEY = "mes_inicio_dia"
+
+
 def get_inicio_dia(db: Session) -> int:
-    pref = db.query(Preferencias).order_by(Preferencias.id).first()
-    return pref.mes_inicio_dia if pref else 1
+    """Dia de início, lido do banco uma vez por sessão (= por request)."""
+    if _CACHE_KEY not in db.info:
+        pref = db.query(Preferencias).order_by(Preferencias.id).first()
+        db.info[_CACHE_KEY] = pref.mes_inicio_dia if pref else 1
+    return db.info[_CACHE_KEY]
 
 
 def set_inicio_dia(db: Session, dia: int) -> None:
@@ -35,6 +41,7 @@ def set_inicio_dia(db: Session, dia: int) -> None:
     else:
         pref.mes_inicio_dia = dia
     db.flush()
+    db.info[_CACHE_KEY] = dia
 
 
 def _add_months(year: int, month: int, n: int) -> YearMonth:
