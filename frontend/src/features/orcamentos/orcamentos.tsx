@@ -19,8 +19,10 @@ import {
 } from "@/hooks/useGastosFixos";
 import { useGraph } from "@/hooks/useGraph";
 import { useOrcamentoMutations, useOrcamentos } from "@/hooks/useOrcamentos";
+import { useMesInicioDia } from "@/hooks/usePreferencias";
 import { useTags } from "@/hooks/useTags";
 import { ApiError } from "@/lib/api";
+import { cicloAtual, cicloLabel, cicloSub } from "@/lib/ciclo";
 import { MONTHS_PT } from "@/lib/constants";
 import { fmt } from "@/lib/format";
 import type {
@@ -42,8 +44,6 @@ const STATUS_INFO: Record<OrcamentoStatus, { color: string; label: string }> = {
   estourado: { color: "var(--c-despesa)", label: "Estourado" },
 };
 
-const now = new Date();
-const YEARS = [now.getFullYear() - 1, now.getFullYear(), now.getFullYear() + 1];
 
 /** Junta o orçamento (editável) com o realizado/status do gráfico de progresso. */
 interface Row {
@@ -57,8 +57,12 @@ interface Row {
 }
 
 export function Orcamentos() {
-  const [year, setYear] = useState(now.getFullYear());
-  const [month, setMonth] = useState(now.getMonth() + 1);
+  // "Mês" = ciclo (mês financeiro); abre no ciclo de hoje.
+  const inicioDia = useMesInicioDia();
+  const [inicial] = useState(() => cicloAtual(inicioDia));
+  const [year, setYear] = useState(inicial.year);
+  const [month, setMonth] = useState(inicial.month);
+  const years = [inicial.year - 1, inicial.year, inicial.year + 1];
   const [formOpen, setFormOpen] = useState(false);
   const [editTarget, setEditTarget] = useState<OrcamentoOut | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<OrcamentoOut | null>(null);
@@ -222,8 +226,9 @@ export function Orcamentos() {
           <p className="mt-0.5 text-sm text-muted-foreground">
             Limites de gasto por categoria ·{" "}
             <span className="font-medium text-foreground">
-              {MONTHS_PT[month - 1]} de {year}
+              {cicloLabel(year, month)}
             </span>
+            {inicioDia > 1 && <> · {cicloSub(year, month, inicioDia)}</>}
           </p>
         </div>
         {aba === "limites" && (
@@ -266,7 +271,7 @@ export function Orcamentos() {
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {YEARS.map((y) => (
+              {years.map((y) => (
                 <SelectItem key={y} value={String(y)}>
                   {y}
                 </SelectItem>

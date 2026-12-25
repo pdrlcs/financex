@@ -72,3 +72,15 @@ export const isoDate = (d: Date) => format(d, "yyyy-MM-dd");
 
 /** Parse de "YYYY-MM-DD" como data local. */
 export const parseIsoDate = (s: string) => new Date(`${s}T00:00:00`);
+
+/**
+ * Data sugerida (ISO) para pagar no ciclo year/month um gasto que vence no dia
+ * `dueDay`: dias ≥ D caem no mês anterior do ciclo, os demais no mês que lhe dá
+ * nome. Dia inexistente no mês (ex.: 30/02) vira o último dia daquele mês.
+ */
+export function dataSugerida(year: number, month: number, dueDay: number, inicioDia: number): string {
+  const base = new Date(year, month - 1, 1);
+  const ref = inicioDia > 1 && dueDay >= inicioDia ? addMonths(base, -1) : base;
+  const lastDay = new Date(ref.getFullYear(), ref.getMonth() + 1, 0).getDate();
+  return isoDate(new Date(ref.getFullYear(), ref.getMonth(), Math.min(dueDay, lastDay)));
+}

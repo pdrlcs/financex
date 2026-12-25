@@ -9,6 +9,7 @@ import {
   cicloLabel,
   cicloRange,
   cicloSub,
+  dataSugerida,
 } from "@/lib/ciclo";
 
 // Datas locais (mês 0-based no construtor do Date).
@@ -92,5 +93,18 @@ describe("previousRange", () => {
         date_to: "2026-10-10",
       },
     );
+  });
+});
+
+describe("dataSugerida", () => {
+  it("vencimento ≥ D cai no mês anterior do ciclo", () => {
+    expect(dataSugerida(2026, 11, 28, 25)).toBe("2026-10-28");
+  });
+  it("vencimento < D cai no mês que dá nome ao ciclo", () => {
+    expect(dataSugerida(2026, 11, 10, 25)).toBe("2026-11-10");
+  });
+  it("dia inexistente vai para o último dia do mês", () => {
+    expect(dataSugerida(2026, 3, 30, 25)).toBe("2026-02-28");
+    expect(dataSugerida(2026, 2, 31, 1)).toBe("2026-02-28");
   });
 });

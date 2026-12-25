@@ -22,6 +22,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
+import { useMesInicioDia } from "@/hooks/usePreferencias";
+import { dataSugerida } from "@/lib/ciclo";
 import { PAYMENT_METHOD_LABEL } from "@/lib/constants";
 import { fmt } from "@/lib/format";
 import { cn } from "@/lib/utils";
@@ -66,19 +68,19 @@ export function MarcarPagoDialog({
     reset,
     formState: { errors },
   } = useForm<FormValues>({ resolver: zodResolver(schema) });
+  const inicioDia = useMesInicioDia();
 
   useEffect(() => {
     if (!open || !gastoFixo) return;
     const day = gastoFixo.due_day ?? new Date().getDate();
-    const dd = String(Math.min(day, 28)).padStart(2, "0");
     reset({
       valueCents: Math.round(Number(gastoFixo.expected_value) * 100),
-      date: `${year}-${String(month).padStart(2, "0")}-${dd}`,
+      date: dataSugerida(year, month, day, inicioDia),
       account_id: gastoFixo.default_account_id ?? undefined,
       payment_method: gastoFixo.default_payment_method ?? null,
     });
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, gastoFixo, year, month]);
+  }, [open, gastoFixo, year, month, inicioDia]);
 
   const submit = handleSubmit((values) => {
     onSubmit({

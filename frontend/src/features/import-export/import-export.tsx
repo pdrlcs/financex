@@ -14,6 +14,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { useContas } from "@/hooks/useContas";
+import { preferenciasKey } from "@/hooks/usePreferencias";
 import { useTags } from "@/hooks/useTags";
 import { api, ApiError } from "@/lib/api";
 import { TRANSACAO_TIPO_INFO } from "@/lib/constants";
@@ -130,6 +131,8 @@ export function ImportExport() {
         contas: Array.isArray(parsed.contas) ? parsed.contas : [],
         orcamentos: Array.isArray(parsed.orcamentos) ? parsed.orcamentos : [],
         gastos_fixos: Array.isArray(parsed.gastos_fixos) ? parsed.gastos_fixos : [],
+        // Opcional: JSONs antigos não têm o campo e mantêm o valor atual.
+        ...(typeof parsed.mes_inicio_dia === "number" && { mes_inicio_dia: parsed.mes_inicio_dia }),
       };
       const result = await api.post<ConfigImportResult>("/configs/import", body);
       setCfgResult(result);
@@ -138,6 +141,8 @@ export function ImportExport() {
       qc.invalidateQueries({ queryKey: ["orcamentos"] });
       qc.invalidateQueries({ queryKey: ["gastos-fixos"] });
       qc.invalidateQueries({ queryKey: ["graphs"] });
+      qc.invalidateQueries({ queryKey: preferenciasKey });
+      qc.invalidateQueries({ queryKey: ["transacoes"] });
       toast.success("Configurações importadas.");
     } catch (error) {
       if (error instanceof SyntaxError) {
@@ -330,7 +335,13 @@ export function ImportExport() {
             <span className="num font-semibold text-receita">
               {cfgResult.gastos_fixos.criadas}
             </span>{" "}
-            criados, <span className="num">{cfgResult.gastos_fixos.ignoradas}</span> ignorados
+            criados, <span className="num">{cfgResult.gastos_fixos.ignoradas}</span> ignorados ·
+            Mês financeiro:{" "}
+            {cfgResult.preferencias.mes_inicio_dia_aplicado ? (
+              <span className="font-semibold text-receita">aplicado</span>
+            ) : (
+              "não alterado"
+            )}
           </div>
         )}
       </section>
