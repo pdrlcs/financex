@@ -184,10 +184,13 @@ def heatmap(
     date_from: Optional[date] = None,
     date_to: Optional[date] = None,
     exclude_tags: str = "",
+    tag_id: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
     first, last = _defaults()
-    return queries.heatmap(db, date_from or first, date_to or last, _parse_exclude(exclude_tags))
+    return queries.heatmap(
+        db, date_from or first, date_to or last, _parse_exclude(exclude_tags), tag_id
+    )
 
 
 # ─── POR DIA SEMANA ───────────────────────────────────────────────────────────

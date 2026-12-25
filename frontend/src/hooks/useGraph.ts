@@ -17,6 +17,8 @@ export interface GraphParams {
   granularity?: string;
   /** CSV de IDs de tag (ex: "1,4,9"). */
   exclude_tags?: string;
+  /** Filtra por uma única tag (heatmap). */
+  tag_id?: number;
   agregacao?: string;
   limit?: number;
   window?: number;

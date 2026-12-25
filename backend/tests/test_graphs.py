@@ -273,6 +273,20 @@ def test_171_heatmap(client):
     assert data["max"] >= 142.50
 
 
+def test_171b_heatmap_filtro_tag(client):
+    conta = make_conta(client)
+    mercado = make_tag(client, "Mercado")
+    lazer = make_tag(client, "Lazer")
+    make_transacao(client, conta["id"], type="despesa", value="142.50", tag_id=mercado["id"])
+    make_transacao(client, conta["id"], type="despesa", value="38.00", tag_id=lazer["id"])
+    r = client.get(f"/graphs/heatmap?tag_id={mercado['id']}")
+    assert r.status_code == 200, r.text
+    data = r.json()
+    total = sum(d["value"] for d in data["dias"])
+    assert abs(total - 142.50) < 0.01
+    assert abs(data["max"] - 142.50) < 0.01
+
+
 # ─── TEST 172 ─────────────────────────────────────────────────────────────────
 
 def test_172_por_dia_semana(client):

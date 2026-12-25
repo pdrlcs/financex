@@ -581,11 +581,20 @@ def investimentos_acumulado(
 
 # ─── HEATMAP ──────────────────────────────────────────────────────────────────
 
-def heatmap(db: Session, date_from: date, date_to: date, exclude_tags: List[int] = []) -> dict:
+def heatmap(
+    db: Session,
+    date_from: date,
+    date_to: date,
+    exclude_tags: List[int] = [],
+    tag_id: Optional[int] = None,
+) -> dict:
+    q = _base_query(db, date_from, date_to, exclude_tags).filter(
+        Transacao.type == TransacaoType.despesa
+    )
+    if tag_id is not None:
+        q = q.filter(Transacao.tag_id == tag_id)
     rows = (
-        _base_query(db, date_from, date_to, exclude_tags)
-        .filter(Transacao.type == TransacaoType.despesa)
-        .with_entities(Transacao.date, func.sum(Transacao.value).label("total"))
+        q.with_entities(Transacao.date, func.sum(Transacao.value).label("total"))
         .group_by(Transacao.date)
         .order_by(Transacao.date)
         .all()
