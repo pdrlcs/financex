@@ -1,5 +1,4 @@
-from calendar import monthrange
-from datetime import date
+from datetime import date, timedelta
 from decimal import Decimal
 from typing import List, Optional
 
@@ -15,7 +14,14 @@ from app.models import (
     TransacaoType,
     PaymentMethod,
 )
-from app.services.ciclo import ciclo_range, get_inicio_dia
+from app.services.ciclo import (
+    ciclo_anterior,
+    ciclo_atual,
+    ciclo_completo,
+    ciclo_range,
+    get_inicio_dia,
+    period_expr,
+)
 
 MONTH_LABELS_PT = [
     "Jan", "Fev", "Mar", "Abr", "Mai", "Jun",
@@ -165,7 +171,7 @@ def por_tag_temporal(
         .filter(Transacao.type == t_type, Transacao.tag_id.isnot(None))
         .join(Tag, Transacao.tag_id == Tag.id)
         .with_entities(
-            func.date_trunc(granularity, Transacao.date).label("period"),
+            period_expr(Transacao.date, granularity, get_inicio_dia(db)).label("period"),
             Tag.id.label("tag_id"),
             Tag.name.label("tag_name"),
             Tag.color.label("tag_color"),
@@ -260,14 +266,12 @@ def variacao_tags(
     duration_days = (date_to - date_from).days + 1  # inclusive day count of current period
     prev_date_to = date_from - _dt.timedelta(days=1)
     prev_date_from = prev_date_to - _dt.timedelta(days=duration_days - 1)
-    # If date_from is the 1st of a month and date_to is the last of that month,
-    # use the previous calendar month (more natural for financial comparisons)
-    if date_from.day == 1 and date_to == date(date_to.year, date_to.month, monthrange(date_to.year, date_to.month)[1]):
-        # previous calendar month
-        prev_month = date_from.month - 1 or 12
-        prev_year = date_from.year if date_from.month > 1 else date_from.year - 1
-        prev_date_from = date(prev_year, prev_month, 1)
-        prev_date_to = date(prev_year, prev_month, monthrange(prev_year, prev_month)[1])
+    # If the range is exactly one financial month (ciclo), compare against the
+    # previous ciclo (more natural for financial comparisons)
+    inicio_dia = get_inicio_dia(db)
+    ciclo = ciclo_completo(date_from, date_to, inicio_dia)
+    if ciclo is not None:
+        prev_date_from, prev_date_to = ciclo_range(*ciclo_anterior(*ciclo), inicio_dia)
 
     def _get_tag_totals(df: date, dt: date) -> dict:
         rows = (
@@ -323,7 +327,7 @@ def por_mes(
             _base_query(db, date_from, date_to, exclude_tags)
             .filter(Transacao.type == t_type)
             .with_entities(
-                func.date_trunc(granularity, Transacao.date).label("period"),
+                period_expr(Transacao.date, granularity, get_inicio_dia(db)).label("period"),
                 func.sum(Transacao.value).label("total"),
             )
             .group_by("period")
@@ -407,7 +411,7 @@ def investimentos_aporte(
         .filter(Transacao.type == TransacaoType.investimento, Transacao.tag_id.isnot(None))
         .join(Tag, Transacao.tag_id == Tag.id)
         .with_entities(
-            func.date_trunc(granularity, Transacao.date).label("period"),
+            period_expr(Transacao.date, granularity, get_inicio_dia(db)).label("period"),
             Tag.id.label("tag_id"),
             Tag.name.label("tag_name"),
             Tag.color.label("tag_color"),
@@ -423,7 +427,7 @@ def investimentos_aporte(
         .filter(Transacao.type == TransacaoType.retirada_investimento, Transacao.tag_id.isnot(None))
         .join(Tag, Transacao.tag_id == Tag.id)
         .with_entities(
-            func.date_trunc(granularity, Transacao.date).label("period"),
+            period_expr(Transacao.date, granularity, get_inicio_dia(db)).label("period"),
             Tag.id.label("tag_id"),
             func.sum(Transacao.value).label("total"),
         )
@@ -491,7 +495,7 @@ def investimentos_acumulado(
         .filter(~Transacao.tag_id.in_(exclude_tags) if exclude_tags else True)
         .join(Tag, Transacao.tag_id == Tag.id)
         .with_entities(
-            func.date_trunc(granularity, Transacao.date).label("period"),
+            period_expr(Transacao.date, granularity, get_inicio_dia(db)).label("period"),
             Tag.id.label("tag_id"),
             Tag.name.label("tag_name"),
             Tag.color.label("tag_color"),
@@ -512,7 +516,7 @@ def investimentos_acumulado(
         .filter(~Transacao.tag_id.in_(exclude_tags) if exclude_tags else True)
         .join(Tag, Transacao.tag_id == Tag.id)
         .with_entities(
-            func.date_trunc(granularity, Transacao.date).label("period"),
+            period_expr(Transacao.date, granularity, get_inicio_dia(db)).label("period"),
             Tag.id.label("tag_id"),
             func.sum(Transacao.value).label("total"),
         )
@@ -654,11 +658,12 @@ def por_dia_semana(
 
 # ─── BURNDOWN ─────────────────────────────────────────────────────────────────
 
-def burndown(db: Session, exclude_tags: List[int] = []) -> dict:
-    today = date.today()
-    first_of_month = date(today.year, today.month, 1)
-    days_in_month = monthrange(today.year, today.month)[1]
-    last_of_month = date(today.year, today.month, days_in_month)
+def burndown(db: Session, exclude_tags: List[int] = [], today: Optional[date] = None) -> dict:
+    # "Mês" = ciclo (mês financeiro) corrente; eixo = dias do ciclo.
+    today = today or date.today()
+    inicio_dia = get_inicio_dia(db)
+    first_of_month, last_of_month = ciclo_range(*ciclo_atual(inicio_dia, today), inicio_dia)
+    days_in_month = (last_of_month - first_of_month).days + 1
 
     # Current month daily despesa
     rows = (
@@ -676,9 +681,9 @@ def burndown(db: Session, exclude_tags: List[int] = []) -> dict:
     labels = []
     current_data = []
     running = 0.0
-    for day_num in range(1, days_in_month + 1):
-        d = date(today.year, today.month, day_num)
-        labels.append(str(day_num))
+    for i in range(days_in_month):
+        d = first_of_month + timedelta(days=i)
+        labels.append(str(d.day))
         if d <= today:
             running += day_totals.get(d, 0.0)
             current_data.append(round(running, 2))
@@ -696,7 +701,7 @@ def burndown(db: Session, exclude_tags: List[int] = []) -> dict:
         )
         .filter(~Transacao.tag_id.in_(exclude_tags) if exclude_tags else True)
         .with_entities(
-            func.date_trunc("month", Transacao.date).label("month"),
+            period_expr(Transacao.date, "month", inicio_dia).label("month"),
             Transacao.date,
             func.sum(Transacao.value).label("total"),
         )
@@ -705,13 +710,14 @@ def burndown(db: Session, exclude_tags: List[int] = []) -> dict:
         .all()
     )
 
-    # Group by day-of-month across all past months
+    # Group by day-of-ciclo (1 = first day of the ciclo) across all past ciclos
     past_months: set = set()
     dom_totals: dict = {i: [] for i in range(1, 32)}
 
     for r in past_rows:
         past_months.add(r.month)
-        dom = r.date.day
+        ciclo_inicio, _ = ciclo_range(r.month.year, r.month.month, inicio_dia)
+        dom = (r.date - ciclo_inicio).days + 1
         dom_totals[dom].append(float(r.total))
 
     # Compute cumulative average per day of month
@@ -797,13 +803,15 @@ def por_metodo(db: Session, date_from: date, date_to: date, exclude_tags: List[i
 
 # ─── PREVISAO / RUN RATE ──────────────────────────────────────────────────────
 
-def previsao_run_rate(db: Session, exclude_tags: List[int] = []) -> dict:
-    today = date.today()
-    first_of_month = date(today.year, today.month, 1)
-    days_in_month = monthrange(today.year, today.month)[1]
+def previsao_run_rate(db: Session, exclude_tags: List[int] = [], today: Optional[date] = None) -> dict:
+    # "Mês" = ciclo (mês financeiro) corrente.
+    today = today or date.today()
+    inicio_dia = get_inicio_dia(db)
+    first_of_month, last_of_month = ciclo_range(*ciclo_atual(inicio_dia, today), inicio_dia)
+    days_in_month = (last_of_month - first_of_month).days + 1
 
     gasto = _sum_type(db, TransacaoType.despesa, first_of_month, today, exclude_tags)
-    dia_atual = today.day
+    dia_atual = (today - first_of_month).days + 1
 
     if dia_atual > 0:
         projecao = (gasto / dia_atual) * days_in_month
@@ -835,7 +843,7 @@ def previsao_media_movel(
         .filter(Transacao.type == t_type, Transacao.tag_id.isnot(None))
         .join(Tag, Transacao.tag_id == Tag.id)
         .with_entities(
-            func.date_trunc("month", Transacao.date).label("period"),
+            period_expr(Transacao.date, "month", get_inicio_dia(db)).label("period"),
             Tag.id.label("tag_id"),
             Tag.name.label("tag_name"),
             Tag.color.label("tag_color"),
@@ -891,7 +899,7 @@ def previsao_tendencia(db: Session, date_from: date, date_to: date, exclude_tags
         _base_query(db, date_from, date_to, exclude_tags)
         .filter(Transacao.type == TransacaoType.despesa)
         .with_entities(
-            func.date_trunc("month", Transacao.date).label("period"),
+            period_expr(Transacao.date, "month", get_inicio_dia(db)).label("period"),
             func.sum(Transacao.value).label("total"),
         )
         .group_by("period")
@@ -958,19 +966,22 @@ def previsao_tendencia(db: Session, date_from: date, date_to: date, exclude_tags
 
 # ─── PREVISAO / SAZONALIDADE ──────────────────────────────────────────────────
 
-def previsao_sazonalidade(db: Session, date_from: date, date_to: date, exclude_tags: List[int] = []) -> dict:
-    today = date.today()
-    current_year = today.year
+def previsao_sazonalidade(
+    db: Session, date_from: date, date_to: date, exclude_tags: List[int] = [], today: Optional[date] = None
+) -> dict:
+    # Meses = ciclos; o ano corrente é o do ciclo de hoje.
+    inicio_dia = get_inicio_dia(db)
+    current_year = ciclo_atual(inicio_dia, today)[0]
     previous_year = current_year - 1
 
     def _get_monthly(year: int) -> dict:
-        y_from = date(year, 1, 1)
-        y_to = date(year, 12, 31)
+        y_from = ciclo_range(year, 1, inicio_dia)[0]
+        y_to = ciclo_range(year, 12, inicio_dia)[1]
         rows = (
             _base_query(db, y_from, y_to, exclude_tags)
             .filter(Transacao.type == TransacaoType.despesa)
             .with_entities(
-                extract("month", Transacao.date).label("month"),
+                extract("month", period_expr(Transacao.date, "month", inicio_dia)).label("month"),
                 func.sum(Transacao.value).label("total"),
             )
             .group_by("month")

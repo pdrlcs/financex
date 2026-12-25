@@ -1,4 +1,3 @@
-from calendar import monthrange
 from datetime import date
 from typing import List, Optional
 
@@ -7,16 +6,15 @@ from sqlalchemy.orm import Session
 
 from app.dependencies import get_db
 from app.graphs import queries
+from app.services.ciclo import ciclo_atual, ciclo_range, get_inicio_dia
 
 router = APIRouter(prefix="/graphs", tags=["graphs"])
 
 
-def _defaults():
-    today = date.today()
-    return (
-        date(today.year, today.month, 1),
-        date(today.year, today.month, monthrange(today.year, today.month)[1]),
-    )
+def _defaults(db: Session):
+    """Range padrão: o ciclo (mês financeiro) corrente."""
+    inicio_dia = get_inicio_dia(db)
+    return ciclo_range(*ciclo_atual(inicio_dia), inicio_dia)
 
 
 def _parse_exclude(exclude_tags: str) -> List[int]:
@@ -32,7 +30,7 @@ def resumo(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.resumo(db, date_from or first, date_to or last, _parse_exclude(exclude_tags))
 
 
@@ -46,7 +44,7 @@ def por_tag(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_tag(db, date_from or first, date_to or last, type, _parse_exclude(exclude_tags))
 
 
@@ -61,7 +59,7 @@ def por_tag_temporal(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_tag_temporal(
         db, date_from or first, date_to or last, type, granularity, _parse_exclude(exclude_tags)
     )
@@ -78,7 +76,7 @@ def ranking_tags(
     limit: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.ranking_tags(
         db, date_from or first, date_to or last, type, _parse_exclude(exclude_tags), limit
     )
@@ -94,7 +92,7 @@ def variacao_tags(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.variacao_tags(
         db, date_from or first, date_to or last, type, _parse_exclude(exclude_tags)
     )
@@ -110,7 +108,7 @@ def por_mes(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_mes(
         db, date_from or first, date_to or last, granularity, _parse_exclude(exclude_tags)
     )
@@ -126,7 +124,7 @@ def por_conta(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_conta(
         db, date_from or first, date_to or last, type, _parse_exclude(exclude_tags)
     )
@@ -141,7 +139,7 @@ def por_metodo(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_metodo(db, date_from or first, date_to or last, _parse_exclude(exclude_tags))
 
 
@@ -155,7 +153,7 @@ def investimentos_aporte(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.investimentos_aporte(
         db, date_from or first, date_to or last, granularity, _parse_exclude(exclude_tags)
     )
@@ -171,7 +169,7 @@ def investimentos_acumulado(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.investimentos_acumulado(
         db, date_from or first, date_to or last, granularity, _parse_exclude(exclude_tags)
     )
@@ -187,7 +185,7 @@ def heatmap(
     tag_id: Optional[int] = None,
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.heatmap(
         db, date_from or first, date_to or last, _parse_exclude(exclude_tags), tag_id
     )
@@ -203,7 +201,7 @@ def por_dia_semana(
     agregacao: str = "media",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_dia_semana(
         db, date_from or first, date_to or last, _parse_exclude(exclude_tags), agregacao
     )
@@ -228,7 +226,7 @@ def por_dia_mes(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.por_dia_mes(db, date_from or first, date_to or last, _parse_exclude(exclude_tags))
 
 
@@ -253,7 +251,7 @@ def previsao_media_movel(
     window: int = 3,
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.previsao_media_movel(
         db, date_from or first, date_to or last, type, _parse_exclude(exclude_tags), window
     )
@@ -268,7 +266,7 @@ def previsao_tendencia(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.previsao_tendencia(
         db, date_from or first, date_to or last, _parse_exclude(exclude_tags)
     )
@@ -283,7 +281,7 @@ def previsao_sazonalidade(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    first, last = _defaults()
+    first, last = _defaults(db)
     return queries.previsao_sazonalidade(
         db, date_from or first, date_to or last, _parse_exclude(exclude_tags)
     )
@@ -298,9 +296,9 @@ def orcamento_realizado(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    today = date.today()
-    y = year or today.year
-    m = month or today.month
+    cy, cm = ciclo_atual(get_inicio_dia(db))
+    y = year or cy
+    m = month or cm
     return queries.orcamento_realizado(db, y, m, _parse_exclude(exclude_tags))
 
 
@@ -313,9 +311,9 @@ def orcamento_progresso(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    today = date.today()
-    y = year or today.year
-    m = month or today.month
+    cy, cm = ciclo_atual(get_inicio_dia(db))
+    y = year or cy
+    m = month or cm
     return queries.orcamento_progresso(db, y, m, _parse_exclude(exclude_tags))
 
 
@@ -328,7 +326,7 @@ def orcamento_alerta_estouro(
     exclude_tags: str = "",
     db: Session = Depends(get_db),
 ):
-    today = date.today()
-    y = year or today.year
-    m = month or today.month
+    cy, cm = ciclo_atual(get_inicio_dia(db))
+    y = year or cy
+    m = month or cm
     return queries.orcamento_alerta_estouro(db, y, m, _parse_exclude(exclude_tags))

@@ -68,3 +68,84 @@ def test_alerta_estouro_projeta_pelo_dia_do_ciclo(d25):
     _despesa(d25, conta, 20, date(2026, 10, 25), tag)
     alertas = queries.orcamento_alerta_estouro(d25, 2026, 11, today=date(2026, 10, 26))["alertas"]
     assert alertas[0]["projecao_fim_mes"] == 310.0
+
+
+# ─── Gráficos ─────────────────────────────────────────────────────────────────
+
+def test_por_mes_agrupa_por_ciclo(d25):
+    conta = _conta(d25)
+    _despesa(d25, conta, 100, date(2026, 10, 24))
+    _despesa(d25, conta, 50, date(2026, 10, 25))
+    d = queries.por_mes(d25, date(2026, 9, 25), date(2026, 11, 24))
+    assert d["labels"] == ["Out/26", "Nov/26"]
+    assert d["datasets"][1]["data"] == [100.0, 50.0]
+
+
+def test_variacao_tags_compara_ciclo_anterior(d25):
+    tag, conta = _tag(d25), _conta(d25)
+    _despesa(d25, conta, 1000, date(2026, 9, 24), tag)  # ciclo Set: fora da comparação
+    _despesa(d25, conta, 80, date(2026, 9, 25), tag)
+    _despesa(d25, conta, 40, date(2026, 10, 25), tag)
+    d = queries.variacao_tags(d25, date(2026, 10, 25), date(2026, 11, 24))
+    assert d["meta"]["absolutos"]["Mercado"] == {"atual": 40.0, "anterior": 80.0}
+
+
+def test_burndown_eixo_do_ciclo(d25):
+    conta = _conta(d25)
+    _despesa(d25, conta, 10, date(2026, 10, 25))
+    _despesa(d25, conta, 5, date(2026, 10, 26))
+    d = queries.burndown(d25, today=date(2026, 10, 26))
+    assert d["labels"][0] == "25"
+    assert d["labels"][-1] == "24"
+    assert len(d["labels"]) == 31
+    assert d["datasets"][0]["data"][:3] == [10.0, 15.0, None]
+
+
+def test_burndown_media_historica_por_dia_do_ciclo(d25):
+    conta = _conta(d25)
+    # 1º dia do ciclo Out/26 (25/09) e do ciclo Set/26 (25/08)
+    _despesa(d25, conta, 30, date(2026, 9, 25))
+    _despesa(d25, conta, 10, date(2026, 8, 25))
+    d = queries.burndown(d25, today=date(2026, 10, 26))
+    assert d["datasets"][1]["data"][0] == 20.0
+
+
+def test_run_rate_por_ciclo(d25):
+    conta = _conta(d25)
+    _despesa(d25, conta, 10, date(2026, 10, 25))
+    _despesa(d25, conta, 5, date(2026, 10, 26))
+    d = queries.previsao_run_rate(d25, today=date(2026, 10, 26))
+    assert d == {"gasto_ate_agora": 15.0, "dia_atual": 2, "dias_no_mes": 31, "projecao_fim_mes": 232.5}
+
+
+def test_sazonalidade_ano_do_ciclo(d25):
+    conta = _conta(d25)
+    _despesa(d25, conta, 70, date(2025, 12, 26))
+    d = queries.previsao_sazonalidade(d25, date(2026, 1, 1), date(2026, 12, 31), today=date(2026, 6, 1))
+    assert d["datasets"][0]["label"] == "2026"
+    assert d["datasets"][0]["data"][0] == 70.0
+
+
+def test_sazonalidade_virada_de_ano_usa_ano_do_ciclo(d25):
+    d = queries.previsao_sazonalidade(d25, date(2026, 1, 1), date(2026, 12, 31), today=date(2026, 12, 26))
+    assert d["datasets"][0]["label"] == "2027"
+
+
+def test_default_period_e_o_ciclo_atual(client, d25):
+    from app.services.ciclo import ciclo_atual, ciclo_range
+    inicio, fim = ciclo_range(*ciclo_atual(25), 25)
+    conta = _conta(d25)
+    _despesa(d25, conta, 77, inicio)
+    _despesa(d25, conta, 3, fim)
+    assert client.get("/graphs/resumo").json()["despesas"] == 80.0
+
+
+def test_orcamento_rotas_default_sao_o_ciclo_atual(client, d25):
+    from app.services.ciclo import ciclo_atual, ciclo_range
+    y, m = ciclo_atual(25)
+    _, fim = ciclo_range(y, m, 25)
+    tag, conta = _tag(d25), _conta(d25)
+    _orcamento(d25, tag, y, m, 100)
+    _despesa(d25, conta, 12, fim, tag)
+    itens = client.get("/graphs/orcamento/progresso").json()["itens"]
+    assert itens[0]["realizado"] == 12.0
